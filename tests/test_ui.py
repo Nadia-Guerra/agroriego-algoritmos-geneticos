@@ -127,3 +127,23 @@ def test_tramos_cruzando_medianoche():
     abierta = np.zeros(1440, bool)
     abierta[:30] = abierta[1410:] = True
     assert graficas.tramos(abierta) == [(0.0, 0.5), (23.5, 0.5)]
+
+
+def test_indicador_de_la_suma_de_pesos(ventana):
+    assert ventana.suma.property("correcta") == "true"
+    ventana.pesos[0].setValue(0.9)
+    assert ventana.suma.property("correcta") == "false" and "1.30" in ventana.suma.text()
+    ventana.restablecer_pesos()
+    assert ventana.suma.property("correcta") == "true"
+
+
+def test_la_lista_de_cultivos_sale_del_catalogo(ventana):
+    lista = ventana.tabla_parcelas.itemDelegateForColumn(1)
+    assert lista.nombres() == ["Tomate", "Maíz", "Chile"]
+
+
+def test_resultados_vacios_hasta_optimizar(ventana):
+    assert not ventana.vacio.isHidden() and ventana.contenido.isHidden()
+    optimizar(ventana)
+    assert ventana.vacio.isHidden() and not ventana.contenido.isHidden()
+    assert ventana.indicadores["agua"].text().endswith(" L")

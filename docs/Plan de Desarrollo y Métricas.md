@@ -117,6 +117,7 @@ Arquitectura por capas simples, separadas por archivos dentro de `src/`:
 | `experimentos.py` | Semillas y comparaciones |
 | `ui.py` | Interfaz PySide6; ejecuta el algoritmo en un hilo aparte |
 | `graficas.py` | Línea de tiempo y evolución de la aptitud (Matplotlib) |
+| `estilo.py` | Colores, tamaños de letra y estilos de la interfaz |
 
 Un archivo se divide solo cuando cueste leerlo; por eso `graficas.py` está separado de `ui.py`.
 
@@ -131,7 +132,8 @@ agro-riego/
 │   ├── genetico.py
 │   ├── experimentos.py
 │   ├── ui.py
-│   └── graficas.py
+│   ├── graficas.py
+│   └── estilo.py
 ├── escenarios/           # finca y clima en JSON
 ├── resultados/           # CSV de los experimentos
 ├── tests/
@@ -410,7 +412,17 @@ Generan una **advertencia**, sin bloquear: una parcela que no alcanza la presió
 
 ### 7.3 Pantallas y diseño
 
-Una ventana con cuatro pestañas: Finca, Día, Optimización y Resultados. Resultados tiene la tabla del Top 3 y, para la opción elegida, tres vistas: cronograma con potencias, línea de tiempo y evolución de la aptitud (promedio y mejor individuo). Se usan los controles estándar de PySide6 y sigue el tema claro u oscuro del sistema.
+Una ventana con cuatro pestañas: Finca, Día, Optimización y Resultados. Resultados tiene la tabla del Top 3 y, para la opción elegida, tres vistas: cronograma con potencias, línea de tiempo y evolución de la aptitud (promedio y mejor individuo). 
+
+**Diseño visual:**
+
+- Tema claro propio en tonos verdes, con azul para el agua y naranja para la potencia; no depende del tema del sistema.
+- Encabezado con el nombre y el propósito, y pestañas numeradas como pasos con icono: 1. Mi finca, 2. El día, 3. Optimizar, 4. Resultados.
+- Jerarquía de texto: marca, título de página, subtítulo de sección, texto normal y ayuda en gris.
+- Cada página empieza con una instrucción de qué hacer; los datos se agrupan en tarjetas y tienen ayuda al dejar el cursor encima.
+- El cultivo de cada parcela se elige de una lista; la suma de los pesos se muestra al momento.
+- Botones principales destacados y botones para avanzar entre pasos.
+- Resultados muestra tarjetas con cada calificación y su significado.
 
 ## 8. Riesgos y limitaciones
 

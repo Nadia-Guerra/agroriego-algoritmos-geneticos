@@ -18,12 +18,13 @@ from matplotlib.figure import Figure
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QComboBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QProgressBar, QPushButton, QSpinBox, QSplitter,
-    QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+    QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
+    QMessageBox, QProgressBar, QPushButton, QScrollArea, QSpinBox,
+    QStyledItemDelegate, QTableWidget, QTableWidgetItem, QTabWidget, QVBoxLayout,
+    QWidget,
 )
 
-from src import datos, graficas
+from src import datos, estilo, graficas
 from src import genetico as gen
 from src import simulador as sim
 
@@ -44,6 +45,37 @@ COLUMNAS_CLIMA = (("temperatura_c", "Temperatura (°C)"),
                   ("prob_lluvia", "Probabilidad de lluvia (0-1)"),
                   ("lluvia_mm", "Lluvia esperada (mm)"))
 
+AYUDAS = {
+    "presion_max_bar": "Presión que entrega la bomba al 100 % de potencia. Mayor que 0.",
+    "capacidad_lpm": "Litros por minuto que la bomba puede mover a la vez. Mayor que 0.",
+    "coef_flujo": "Cuánta presión se pierde cuando varias válvulas comparten la red.",
+    "coef_distancia": "Presión que se pierde por cada metro de tubería.",
+    "presion_min_bar": "Presión que necesita una parcela para regarse bien. Mayor que 0.",
+    "nombre": "Nombre del cultivo, sin repetir.",
+    "humedad_min": "Por debajo de este valor el cultivo sufre estrés. Entre 0 y 100.",
+    "consumo_diario_puntos": "Puntos de humedad que gasta al día (1 punto = 1 mm).",
+    "id": "Identificador corto y único, por ejemplo P1.",
+    "cultivo": "Haz doble clic para elegir un cultivo del catálogo.",
+    "area_m2": "Superficie de la parcela en metros cuadrados.",
+    "caudal_lpm": "Litros por minuto que entrega su válvula.",
+    "distancia_m": "Metros de tubería desde la bomba.",
+    "temperatura_c": "Temperatura pronosticada para cada hora.",
+    "prob_lluvia": "De 0 (no lloverá) a 1 (seguro que llueve).",
+    "lluvia_mm": "Milímetros de lluvia esperados en esa hora.",
+}
+PESOS_UI = (
+    ("💧 Estrés hídrico", "Que ningún cultivo se quede seco."),
+    ("☀️ Evaporación", "Regar en horas con menos pérdidas por calor."),
+    ("🔧 Estabilidad de la presión", "Presión suficiente y sin cambios bruscos."),
+)
+INDICADORES = (
+    ("aptitud", "Aptitud", "Calificación total. Menor es mejor."),
+    ("estres", "Estrés hídrico", "0 = ningún cultivo bajo su mínimo."),
+    ("evaporacion", "Evaporación", "Parte del agua que se pierde."),
+    ("estabilidad", "Estabilidad", "0 = presión suficiente y pareja."),
+    ("agua", "Agua usada", "Litros del día (informativo)."),
+)
+
 
 def a_numero(texto):
     """Convierte lo escrito en una celda; si no es número lo deja como texto
@@ -62,13 +94,84 @@ def hora(minuto):
     return f"{minuto // 60:02d}:{minuto % 60:02d}"
 
 
-def tabla(columnas, editable=True):
+def tabla(columnas, editable=True, claves=()):
     t = QTableWidget(0, len(columnas))
     t.setHorizontalHeaderLabels(columnas)
     t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    t.setAlternatingRowColors(True)
+    t.verticalHeader().setDefaultSectionSize(30)
+    for i, clave in enumerate(claves):
+        if clave in AYUDAS:
+            t.horizontalHeaderItem(i).setToolTip(AYUDAS[clave])
     if not editable:
         t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
     return t
+
+
+def alto_para(t, filas):
+    """Alto mínimo para ver ``filas`` filas sin desplazarse."""
+    t.setMinimumHeight(40 + 30 * filas)
+
+
+def etiqueta(texto, nombre_estilo=None):
+    e = QLabel(texto)
+    e.setWordWrap(True)
+    if nombre_estilo:
+        e.setObjectName(nombre_estilo)
+    return e
+
+
+def tarjeta(titulo=None, ayuda=None):
+    """Recuadro blanco con título y explicación; devuelve (marco, disposición)."""
+    marco = QFrame()
+    marco.setObjectName("tarjeta")
+    caja = QVBoxLayout(marco)
+    caja.setContentsMargins(16, 14, 16, 14)
+    caja.setSpacing(8)
+    if titulo:
+        caja.addWidget(etiqueta(titulo, "subtitulo"))
+    if ayuda:
+        caja.addWidget(etiqueta(ayuda, "ayuda"))
+    return marco, caja
+
+
+def pagina(titulo, instruccion):
+    """Página con desplazamiento, encabezada por su título y qué hay que hacer."""
+    contenido = QWidget()
+    contenido.setObjectName("pagina")
+    caja = QVBoxLayout(contenido)
+    caja.setContentsMargins(22, 18, 22, 18)
+    caja.setSpacing(14)
+    caja.addWidget(etiqueta(titulo, "titulo"))
+    caja.addWidget(etiqueta(instruccion, "nota"))
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setWidget(contenido)
+    return area, caja
+
+
+class ListaCultivos(QStyledItemDelegate):
+    """Al editar la columna Cultivo ofrece los nombres del catálogo."""
+
+    def __init__(self, tabla_cultivos, padre=None):
+        super().__init__(padre)
+        self.tabla_cultivos = tabla_cultivos
+
+    def nombres(self):
+        t = self.tabla_cultivos
+        return [n for n in (texto_celda(t, i, 0) for i in range(t.rowCount())) if n]
+
+    def createEditor(self, padre, opcion, indice):
+        lista = QComboBox(padre)
+        lista.addItems(self.nombres())
+        return lista
+
+    def setEditorData(self, editor, indice):
+        editor.setCurrentText(indice.data() or "")
+
+    def setModelData(self, editor, modelo, indice):
+        if editor.currentText():
+            modelo.setData(indice, editor.currentText())
 
 
 def poner_fila(t, fila, valores):
@@ -87,17 +190,25 @@ def texto_celda(t, fila, columna):
     return celda.text() if celda else ""
 
 
-def boton(texto, accion):
+def boton(texto, accion, tipo=None, ayuda=None):
     b = QPushButton(texto)
     b.clicked.connect(accion)
+    b.setCursor(Qt.CursorShape.PointingHandCursor)
+    if tipo:
+        b.setObjectName(tipo)
+    if ayuda:
+        b.setToolTip(ayuda)
     return b
 
 
-def en_fila(*widgets):
+def en_fila(*widgets, al_final=False):
     fila = QHBoxLayout()
+    if al_final:
+        fila.addStretch()
     for w in widgets:
         fila.addWidget(w)
-    fila.addStretch()
+    if not al_final:
+        fila.addStretch()
     return fila
 
 
@@ -150,15 +261,31 @@ class VentanaPrincipal(QMainWindow):
         self.resultado = None
         self.entrada_resultado = None
 
+        estilo.aplicar(QApplication.instance())
         self.setWindowTitle("AgroRiego")
-        self.resize(1150, 800)
+        self.resize(1200, 820)
         self.pestanas = QTabWidget()
-        self.pestanas.addTab(self._pestana_finca(), "Finca")
-        self.pestanas.addTab(self._pestana_dia(), "Día")
-        self.pestanas.addTab(self._pestana_optimizacion(), "Optimización")
-        self.pestanas.addTab(self._pestana_resultados(), "Resultados")
+        self.pestanas.addTab(self._pestana_finca(), "🌱  1. Mi finca")
+        self.pestanas.addTab(self._pestana_dia(), "🌤️  2. El día")
+        self.pestanas.addTab(self._pestana_optimizacion(), "⚙️  3. Optimizar")
+        self.pestanas.addTab(self._pestana_resultados(), "📊  4. Resultados")
         self.pestanas.currentChanged.connect(lambda _: self.sincronizar_parcelas())
-        self.setCentralWidget(self.pestanas)
+
+        encabezado = QFrame()
+        encabezado.setObjectName("encabezado")
+        titulos = QVBoxLayout(encabezado)
+        titulos.setContentsMargins(22, 10, 22, 12)
+        titulos.setSpacing(0)
+        titulos.addWidget(etiqueta("💧 AgroRiego", "marca"))
+        titulos.addWidget(etiqueta(
+            "Planifica cuándo y cuánto regar cada parcela en las próximas 24 horas", "lema"))
+        central = QWidget()
+        caja = QVBoxLayout(central)
+        caja.setContentsMargins(0, 0, 0, 0)
+        caja.setSpacing(0)
+        caja.addWidget(encabezado)
+        caja.addWidget(self.pestanas)
+        self.setCentralWidget(central)
 
         try:  # la aplicación abre con la finca y el día de prueba
             self.cargar_finca(ESCENARIOS / "finca_prueba.json")
@@ -168,132 +295,273 @@ class VentanaPrincipal(QMainWindow):
 
     # --- Construcción de pestañas ------------------------------------------
 
-    def _pestana_finca(self):
-        pagina = QWidget()
-        caja = QVBoxLayout(pagina)
-        caja.addLayout(en_fila(boton("Abrir finca…", self.abrir_finca),
-                               boton("Guardar finca…", self.guardar_finca)))
+    def _ir_a(self, indice):
+        self.pestanas.setCurrentIndex(indice)
 
-        general = QFormLayout()
+    def _pestana_finca(self):
+        area, caja = pagina(
+            "Describe tu finca",
+            "Estos datos cambian poco: la bomba, la red, los cultivos y las parcelas. "
+            "Ya está cargada una finca de ejemplo. Haz clic en un campo o doble clic en una "
+            "celda para cambiarla; deja el cursor encima para ver qué significa.")
+        caja.addLayout(en_fila(
+            boton("📂 Abrir finca…", self.abrir_finca, ayuda="Cargar una finca guardada"),
+            boton("💾 Guardar finca…", self.guardar_finca,
+                  ayuda="Guardar estos datos en un archivo")))
+
         self.campo_id = QLineEdit()
         self.campo_nombre_finca = QLineEdit()
-        general.addRow("Identificador", self.campo_id)
-        general.addRow("Nombre", self.campo_nombre_finca)
         self.campos = {}
-        for clave, etiqueta in CAMPOS_BOMBA + CAMPOS_RED:
-            self.campos[clave] = QLineEdit()
-            general.addRow(etiqueta, self.campos[clave])
-        caja.addLayout(general)
+        marco, interior = tarjeta("Datos generales")
+        rejilla = QGridLayout()
+        for columna, (texto, campo) in enumerate((
+                ("Nombre de la finca", self.campo_nombre_finca),
+                ("Identificador (sin espacios al inicio ni al final)", self.campo_id))):
+            rejilla.addWidget(etiqueta(texto), 0, columna)
+            rejilla.addWidget(campo, 1, columna)
+        interior.addLayout(rejilla)
+        caja.addWidget(marco)
 
-        self.tabla_cultivos = tabla([e for _, e in COLUMNAS_CULTIVO])
-        self.tabla_parcelas = tabla([e for _, e in COLUMNAS_PARCELA])
-        for titulo, t, peso in (("Cultivos", self.tabla_cultivos, 2),
-                                ("Parcelas", self.tabla_parcelas, 3)):
-            grupo = QGroupBox(titulo)
-            interior = QVBoxLayout(grupo)
+        fila = QHBoxLayout()
+        fila.setSpacing(14)
+        for titulo, ayuda, campos in (
+                ("Bomba", "La bomba principal que alimenta toda la red.", CAMPOS_BOMBA),
+                ("Red de tuberías", "Cómo se pierde presión hasta las parcelas.", CAMPOS_RED)):
+            marco, interior = tarjeta(titulo, ayuda)
+            rejilla = QGridLayout()
+            for i, (clave, texto) in enumerate(campos):
+                campo = QLineEdit()
+                campo.setToolTip(AYUDAS[clave])
+                self.campos[clave] = campo
+                rejilla.addWidget(etiqueta(texto), i, 0)
+                rejilla.addWidget(campo, i, 1)
+            interior.addLayout(rejilla)
+            interior.addStretch()
+            fila.addWidget(marco)
+        caja.addLayout(fila)
+
+        self.tabla_cultivos = tabla([e for _, e in COLUMNAS_CULTIVO],
+                                    claves=[k for k, _ in COLUMNAS_CULTIVO])
+        self.tabla_parcelas = tabla([e for _, e in COLUMNAS_PARCELA],
+                                    claves=[k for k, _ in COLUMNAS_PARCELA])
+        self.tabla_parcelas.setItemDelegateForColumn(
+            1, ListaCultivos(self.tabla_cultivos, self))
+        for titulo, ayuda, t, filas, agregar, quitar in (
+                ("Cultivos", "Primero registra los cultivos que siembras.",
+                 self.tabla_cultivos, 4, "➕ Agregar cultivo", "🗑 Quitar seleccionado"),
+                ("Parcelas", "Cada parcela tiene una válvula. Su cultivo se elige de la lista.",
+                 self.tabla_parcelas, 7, "➕ Agregar parcela", "🗑 Quitar seleccionada")):
+            marco, interior = tarjeta(titulo, ayuda)
+            alto_para(t, filas)
             interior.addWidget(t)
             interior.addLayout(en_fila(
-                boton("Agregar fila", lambda _=False, t=t: t.insertRow(t.rowCount())),
-                boton("Quitar fila seleccionada",
-                      lambda _=False, t=t: t.removeRow(t.currentRow()))))
-            caja.addWidget(grupo, peso)
-        return pagina
+                boton(agregar, lambda _=False, t=t: t.insertRow(t.rowCount())),
+                boton(quitar, lambda _=False, t=t: t.removeRow(t.currentRow()), "peligro",
+                      "Selecciona primero una fila")))
+            caja.addWidget(marco)
+        caja.addLayout(en_fila(boton("Siguiente: el día  →", lambda: self._ir_a(1), "principal"),
+                               al_final=True))
+        return area
 
     def _pestana_dia(self):
-        pagina = QWidget()
-        caja = QVBoxLayout(pagina)
-        caja.addLayout(en_fila(boton("Abrir día…", self.abrir_dia),
-                               boton("Guardar día…", self.guardar_dia)))
+        area, caja = pagina(
+            "¿Cómo está el campo hoy?",
+            "Anota la humedad que marcan los sensores en cada parcela y el pronóstico del "
+            "clima hora por hora. Estos datos cambian cada día.")
+        caja.addLayout(en_fila(boton("📂 Abrir día…", self.abrir_dia),
+                               boton("💾 Guardar día…", self.guardar_dia)))
         self.campo_nombre_dia = QLineEdit()
-        formulario = QFormLayout()
-        formulario.addRow("Nombre", self.campo_nombre_dia)
-        caja.addLayout(formulario)
+        marco, interior = tarjeta(
+            "Nombre del día", "Para reconocerlo, por ejemplo «Lunes caluroso».")
+        interior.addWidget(self.campo_nombre_dia)
+        caja.addWidget(marco)
 
         self.tabla_humedad = tabla(["Parcela", "Humedad inicial (%)"])
-        self.tabla_clima = tabla([e for _, e in COLUMNAS_CLIMA])
+        self.tabla_humedad.horizontalHeaderItem(1).setToolTip(
+            "Lectura del sensor al inicio del día, entre 0 y 100.")
+        self.tabla_clima = tabla([e for _, e in COLUMNAS_CLIMA],
+                                 claves=[k for k, _ in COLUMNAS_CLIMA])
         self.tabla_clima.setRowCount(datos.HORAS)
         self.tabla_clima.setVerticalHeaderLabels(
             [f"{h:02d}:00" for h in range(datos.HORAS)])
-        divisor = QSplitter(Qt.Orientation.Horizontal)
-        divisor.addWidget(self.tabla_humedad)
-        divisor.addWidget(self.tabla_clima)
-        divisor.setSizes([350, 750])
-        caja.addWidget(divisor, 1)  # las tablas ocupan todo el alto libre
-        return pagina
+        fila = QHBoxLayout()
+        fila.setSpacing(14)
+        for titulo, ayuda, t, ancho in (
+                ("💧 Humedad del suelo", "Una fila por parcela.", self.tabla_humedad, 2),
+                ("🌦 Pronóstico de 24 horas",
+                 "Si no lloverá, deja 0 en las dos columnas de lluvia.", self.tabla_clima, 5)):
+            marco, interior = tarjeta(titulo, ayuda)
+            alto_para(t, 10)
+            interior.addWidget(t)
+            fila.addWidget(marco, ancho)
+        caja.addLayout(fila, 1)
+        caja.addLayout(en_fila(
+            boton("←  Mi finca", lambda: self._ir_a(0)),
+            boton("Siguiente: optimizar  →", lambda: self._ir_a(2), "principal"),
+            al_final=True))
+        return area
 
     def _pestana_optimizacion(self):
-        pagina = QWidget()
-        caja = QVBoxLayout(pagina)
-        formulario = QFormLayout()
+        area, caja = pagina(
+            "Busca el mejor plan de riego",
+            "Si es tu primera vez, deja todo como está y pulsa «Optimizar riego». "
+            "El programa prueba miles de horarios y conserva los mejores; "
+            "una búsqueda tarda alrededor de 20 segundos con la finca de ejemplo.")
+
+        marco, interior = tarjeta(
+            "¿Qué es más importante?",
+            "Reparte la importancia entre los tres objetivos. Los tres números deben sumar 1.")
+        rejilla = QGridLayout()
         self.pesos = []
-        for nombre, valor in zip(("Peso del estrés hídrico", "Peso de la evaporación",
-                                  "Peso de la estabilidad"), sim.PESOS_POR_DEFECTO):
+        for i, ((nombre, ayuda), valor) in enumerate(zip(PESOS_UI, sim.PESOS_POR_DEFECTO)):
             campo = QDoubleSpinBox()
             campo.setRange(0, 1)
             campo.setDecimals(2)
             campo.setSingleStep(0.05)
             campo.setValue(valor)
+            campo.setMinimumWidth(110)
             self.pesos.append(campo)
-            formulario.addRow(nombre, campo)
+            titulo = etiqueta(nombre, "subtitulo")
+            titulo.setWordWrap(False)
+            rejilla.addWidget(titulo, i, 0)
+            rejilla.addWidget(campo, i, 1)
+            rejilla.addWidget(etiqueta(ayuda, "ayuda"), i, 2)
+        rejilla.setColumnStretch(2, 1)
+        interior.addLayout(rejilla)
+        self.suma = etiqueta("", "suma")
+        self.suma.setWordWrap(False)
+        interior.addLayout(en_fila(
+            self.suma, boton("↺ Valores recomendados", self.restablecer_pesos)))
+        for campo in self.pesos:
+            campo.valueChanged.connect(lambda _: self.actualizar_suma())
+        caja.addWidget(marco)
+
+        marco, interior = tarjeta("Opciones de la búsqueda")
         self.campo_semilla = QSpinBox()
         self.campo_semilla.setRange(0, 1_000_000)
-        formulario.addRow("Semilla", self.campo_semilla)
+        self.campo_semilla.setMinimumWidth(110)
         self.campo_ejecuciones = QComboBox()
-        self.campo_ejecuciones.addItem("1 (más rápido)", 1)
-        self.campo_ejecuciones.addItem("5 (conserva la mejor)", 5)
-        formulario.addRow("Ejecuciones", self.campo_ejecuciones)
-        caja.addLayout(formulario)
+        self.campo_ejecuciones.addItem("1 búsqueda (más rápido)", 1)
+        self.campo_ejecuciones.addItem("5 búsquedas (conserva la mejor)", 5)
+        rejilla = QGridLayout()
+        for i, (nombre, campo, ayuda) in enumerate((
+                ("Semilla", self.campo_semilla,
+                 "Con los mismos datos y semilla sale el mismo plan. Cámbiala para probar otro."),
+                ("Búsquedas", self.campo_ejecuciones,
+                 "Cinco tardan unas cinco veces más y suelen dar un plan mejor."))):
+            rejilla.addWidget(etiqueta(nombre, "subtitulo"), i, 0)
+            rejilla.addWidget(campo, i, 1)
+            rejilla.addWidget(etiqueta(ayuda, "ayuda"), i, 2)
+        rejilla.setColumnStretch(2, 1)
+        interior.addLayout(rejilla)
+        caja.addWidget(marco)
 
-        self.boton_optimizar = boton("Optimizar", self.optimizar)
-        self.boton_cancelar = boton("Cancelar", self.cancelar)
+        marco, interior = tarjeta("Ejecutar")
+        self.boton_optimizar = boton("▶  Optimizar riego", self.optimizar, "principal")
+        self.boton_cancelar = boton("■  Cancelar", self.cancelar, "peligro",
+                                    "Detiene la búsqueda y muestra lo mejor hasta ahora")
         self.boton_cancelar.setEnabled(False)
-        caja.addLayout(en_fila(self.boton_optimizar, self.boton_cancelar))
+        interior.addLayout(en_fila(self.boton_optimizar, self.boton_cancelar))
         self.barra = QProgressBar()
         self.barra.setValue(0)
-        caja.addWidget(self.barra)
-        self.estado = QLabel("Listo.")
-        self.estado.setWordWrap(True)
-        caja.addWidget(self.estado)
+        interior.addWidget(self.barra)
+        self.estado = etiqueta("Listo para optimizar.")
+        interior.addWidget(self.estado)
+        caja.addWidget(marco)
         caja.addStretch()
-        return pagina
+        self.actualizar_suma()
+        return area
+
+    def actualizar_suma(self):
+        total = round(sum(round(c.value(), 2) for c in self.pesos), 2)
+        correcta = total == 1
+        self.suma.setText(f"✔ Suman {total:.2f}" if correcta
+                          else f"✖ Suman {total:.2f}: deben sumar 1.00")
+        self.suma.setProperty("correcta", "true" if correcta else "false")
+        self.suma.style().unpolish(self.suma)
+        self.suma.style().polish(self.suma)
+
+    def restablecer_pesos(self):
+        for campo, valor in zip(self.pesos, sim.PESOS_POR_DEFECTO):
+            campo.setValue(valor)
 
     def _pestana_resultados(self):
-        pagina = QWidget()
-        caja = QVBoxLayout(pagina)
-        self.resumen = QLabel("Todavía no hay resultados.")
-        self.resumen.setWordWrap(True)
-        self.boton_exportar = boton("Exportar resultados…", self.exportar)
-        self.boton_exportar.setEnabled(False)
-        caja.addWidget(self.resumen)
-        caja.addLayout(en_fila(self.boton_exportar))
+        area, caja = pagina(
+            "Tu plan de riego",
+            "Se muestran hasta tres planes distintos, del mejor al peor. Haz clic en una fila "
+            "para ver sus horarios y gráficas. En todas las calificaciones, menor es mejor.")
 
-        self.tabla_top = tabla(["Opción", "Aptitud", "Estrés", "Evaporación",
+        self.vacio, interior = tarjeta("Todavía no hay resultados",
+                                       "Ve al paso 3 y pulsa «Optimizar riego».")
+        interior.addLayout(en_fila(
+            boton("Ir a optimizar  →", lambda: self._ir_a(2), "principal")))
+        caja.addWidget(self.vacio)
+
+        self.contenido = QWidget()
+        cuerpo = QVBoxLayout(self.contenido)
+        cuerpo.setContentsMargins(0, 0, 0, 0)
+        cuerpo.setSpacing(14)
+
+        marco, interior = tarjeta("Planes encontrados")
+        self.resumen = etiqueta("", "ayuda")
+        interior.addWidget(self.resumen)
+        self.tabla_top = tabla(["Plan", "Aptitud", "Estrés", "Evaporación",
                                 "Estabilidad", "Agua (L)"], editable=False)
         self.tabla_top.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla_top.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tabla_top.itemSelectionChanged.connect(self.mostrar_opcion)
-        self.tabla_top.setMaximumHeight(130)
         self.tabla_top.verticalHeader().setVisible(False)
-        caja.addWidget(self.tabla_top)
+        self.tabla_top.setFixedHeight(128)
+        interior.addWidget(self.tabla_top)
+        self.boton_exportar = boton(
+            "⬇ Exportar resultados…", self.exportar,
+            ayuda="Guarda los planes, los datos usados y la configuración")
+        self.boton_exportar.setEnabled(False)
+        interior.addLayout(en_fila(self.boton_exportar))
+        cuerpo.addWidget(marco)
+
+        fila = QHBoxLayout()
+        fila.setSpacing(10)
+        self.indicadores = {}
+        for clave, titulo, ayuda in INDICADORES:
+            marco = QFrame()
+            marco.setObjectName("indicador")
+            interior = QVBoxLayout(marco)
+            interior.addWidget(etiqueta(titulo, "subtitulo"))
+            self.indicadores[clave] = etiqueta("—", "valor")
+            interior.addWidget(self.indicadores[clave])
+            interior.addWidget(etiqueta(ayuda, "ayuda"))
+            interior.addStretch()
+            fila.addWidget(marco)
+        cuerpo.addLayout(fila)
 
         detalle = QTabWidget()
         cronograma = QWidget()
         interior = QVBoxLayout(cronograma)
-        self.tabla_cronograma = tabla(["Parcela", "Inicio", "Fin", "Duración (min)"],
-                                      editable=False)
+        self.tabla_cronograma = tabla(["Parcela", "Abrir válvula", "Cerrar válvula",
+                                       "Duración (min)"], editable=False)
+        alto_para(self.tabla_cronograma, 7)
         self.tabla_potencias = tabla(list(FRANJAS), editable=False)
-        self.tabla_potencias.setMaximumHeight(70)
+        self.tabla_potencias.verticalHeader().setVisible(False)
+        self.tabla_potencias.setFixedHeight(72)
+        interior.addWidget(etiqueta("Horario de cada parcela", "subtitulo"))
         interior.addWidget(self.tabla_cronograma)
-        interior.addWidget(QLabel("Potencia de la bomba por franja"))
+        interior.addWidget(etiqueta(
+            "Potencia de la bomba en cada franja (1.00 = máxima)", "subtitulo"))
         interior.addWidget(self.tabla_potencias)
-        detalle.addTab(cronograma, "Cronograma")
+        detalle.addTab(cronograma, "🕒 Horarios")
         self.figura_tiempo, self.canvas_tiempo, w1 = lienzo()
-        detalle.addTab(w1, "Línea de tiempo")
+        detalle.addTab(w1, "📅 Línea de tiempo")
         self.figura_evolucion, self.canvas_evolucion, w2 = lienzo()
-        detalle.addTab(w2, "Evolución de la aptitud")
+        detalle.addTab(w2, "📈 Evolución de la búsqueda")
+        detalle.setMinimumHeight(470)
         self.detalle = detalle
-        caja.addWidget(detalle)
-        return pagina
+        cuerpo.addWidget(detalle)
+
+        self.contenido.setVisible(False)
+        caja.addWidget(self.contenido)
+        caja.addStretch()
+        return area
 
     # --- Mensajes -----------------------------------------------------------
 
@@ -450,7 +718,7 @@ class VentanaPrincipal(QMainWindow):
         self.barra.setRange(0, ejecuciones * (self.config.max_generaciones + 1))
         self.barra.setValue(0)
         self.avisos = datos.advertencias(finca)
-        self.estado.setText("\n".join(["Optimizando…", *self.avisos]))
+        self.estado.setText("\n".join(["Optimizando…", *(f"⚠ {a}" for a in self.avisos)]))
 
         self.hilo = QThread(self)
         self.trabajador = Trabajador(finca, dia, self.config, pesos, semilla, ejecuciones)
@@ -509,6 +777,8 @@ class VentanaPrincipal(QMainWindow):
     def mostrar_resultados(self, resultado, entrada):
         self.resultado, self.entrada_resultado = resultado, entrada
         finca, dia, pesos, semilla, ejecuciones = entrada
+        self.vacio.setVisible(False)
+        self.contenido.setVisible(True)
         texto = (f"Finca: {finca.nombre} · Día: {dia.nombre} · Pesos: "
                  f"{pesos[0]:g} / {pesos[1]:g} / {pesos[2]:g} · Semilla inicial: {semilla} · "
                  f"Ejecuciones: {ejecuciones} · Mejor con semilla {resultado.semilla} "
@@ -521,7 +791,7 @@ class VentanaPrincipal(QMainWindow):
         filas = []
         for n, solucion in enumerate(resultado.top, 1):
             r = self.simular(solucion)
-            filas.append([n, f"{r.aptitud:.5f}", f"{r.estres:.5f}", f"{r.evaporacion:.4f}",
+            filas.append(["⭐ 1 (mejor)" if n == 1 else str(n), f"{r.aptitud:.5f}", f"{r.estres:.5f}", f"{r.evaporacion:.4f}",
                           f"{r.estabilidad:.4f}", f"{r.series.caudal_real.sum():,.0f}".replace(",", " ")])
         llenar(self.tabla_top, filas)
         graficas.evolucion(self.figura_evolucion, resultado.historial_mejor,
@@ -539,12 +809,19 @@ class VentanaPrincipal(QMainWindow):
         finca = self.entrada_resultado[0]
         i = solucion.individuo
         ids = [p.id for p in finca.parcelas]
+        r = self.simular(solucion)
+        for clave, texto in (
+                ("aptitud", f"{r.aptitud:.4f}"), ("estres", f"{r.estres:.4f}"),
+                ("evaporacion", f"{r.evaporacion:.1%}"),
+                ("estabilidad", f"{r.estabilidad:.4f}"),
+                ("agua", f"{r.series.caudal_real.sum():,.0f} L".replace(",", " "))):
+            self.indicadores[clave].setText(texto)
         llenar(self.tabla_cronograma, [
-            [ident, hora(int(a)), hora(int(a + d)), int(d)] if d else [ident, "—", "—", 0]
+            [ident, hora(int(a)), hora(int(a + d)), int(d)] if d else [ident, "No se riega", "—", 0]
             for ident, a, d in zip(ids, i.inicios, i.duraciones)])
         self.tabla_potencias.setRowCount(1)
         poner_fila(self.tabla_potencias, 0, [f"{p:.2f}" for p in i.potencias])
-        graficas.linea_de_tiempo(self.figura_tiempo, ids, self.simular(solucion).series)
+        graficas.linea_de_tiempo(self.figura_tiempo, ids, r.series)
         self.canvas_tiempo.draw_idle()
 
     def resultados_a_dict(self):
