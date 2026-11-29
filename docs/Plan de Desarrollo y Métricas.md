@@ -19,18 +19,18 @@ El modelo, las fórmulas y las restricciones están en [Agroriego.md](Agroriego.
 
 ## 2. Flujo de implementación (fases)
 
-Estado de cada fase: **[EN CURSO]** o **[PENDIENTE]**.
+Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
 
 ```
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 0: Cierre de diseño                     [EN CURSO] │
+ │ FASE 0: Cierre de diseño                    [TERMINADA] │
  │ - Elegir tecnologías y arquitectura                     │
  │ - Preparar el entorno y el control de versiones         │
  └────────────────────────────┬────────────────────────────┘
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 1: Datos                               [PENDIENTE] │
+ │ FASE 1: Datos                                [EN CURSO] │
  │ - Parcelas, cultivos, bomba y clima                     │
  │ - Validación de las entradas                            │
  └────────────────────────────┬────────────────────────────┘
@@ -67,7 +67,7 @@ Estado de cada fase: **[EN CURSO]** o **[PENDIENTE]**.
 | Fase | Contenido | Entregable | Criterio de terminado |
 |---|---|---|---|
 | 0. Cierre de diseño | Interfaz, versiones, entorno, formato de datos, pruebas y control de versiones | Sección 3 completa | Interfaz y versiones decididas, entorno instalado sin errores y sin dudas del modelo que bloqueen la programación |
-| 1. Datos | _Por definir_ | _Por definir_ | _Por definir_ |
+| 1. Datos | Formato JSON, carga, validación y guardado | `datos.py`, escenarios de prueba y `test_datos.py` | La finca de prueba carga correctamente y los datos inválidos se rechazan con mensajes claros |
 | 2. Simulador y aptitud | _Por definir_ | _Por definir_ | _Por definir_ |
 | 3. Algoritmo genético | _Por definir_ | _Por definir_ | _Por definir_ |
 | 4. Experimentos | _Por definir_ | _Por definir_ | _Por definir_ |
@@ -132,6 +132,7 @@ agro-riego/
 │   └── ui.py
 ├── escenarios/           # finca y clima en JSON
 ├── tests/
+│   ├── test_datos.py
 │   ├── test_simulador.py
 │   └── test_genetico.py
 ├── docs/
@@ -140,6 +141,7 @@ agro-riego/
 │   └── Plan de Desarrollo y Métricas.md
 ├── main.py
 ├── requirements.txt
+├── pytest.ini
 ├── README.md
 └── .gitignore
 ```
@@ -204,7 +206,7 @@ Valores de partida, todavía sin probar:
 | Población | 100 individuos, inicial aleatoria |
 | Selección | Torneo de 3 |
 | Cruce | Uniforme por bloques, probabilidad 0.9 |
-| Mutación | Probabilidad 1/18 por gen (finca de prueba) |
+| Mutación | Probabilidad 1/(2N + 6) por gen, con N parcelas (1/18 en la finca de prueba) |
 | Reemplazo | Generacional, con 2 élites |
 | Parada | 200 generaciones, o 40 sin mejorar |
 
@@ -262,13 +264,19 @@ Los datos de la finca de prueba están en la sección 4 de [Agroriego.md](Agrori
 | Finca | Bomba, red, cultivos y parcelas | Rara vez |
 | Día | Humedad inicial y clima por hora | Cada día |
 
-Ejemplo ilustrativo (fragmento del archivo de finca; el formato completo se define en la fase 1):
+**Formato (versión 1).** Los archivos completos de ejemplo son [finca_prueba.json](../escenarios/finca_prueba.json) y [dia_normal.json](../escenarios/dia_normal.json). El archivo de día tiene `version`, `finca_id`, `nombre`, `humedad_inicial` (por parcela) y `clima` (`temperatura_c`, `prob_lluvia` y `lluvia_mm`, con 24 valores; el primero es 00:00–00:59). Los porcentajes base de evaporación y la lámina de 100 mm quedan en el código; los pesos y la semilla se eligen en la interfaz y deben guardarse junto a los resultados.
+
+Fragmento del archivo de finca:
 
 ```json
 {
+  "version": 1,
+  "id": "finca-prueba",
+  "nombre": "Finca de prueba (datos ficticios)",
   "bomba": { "presion_max_bar": 6, "capacidad_lpm": 140 },
+  "red": { "coef_flujo": 0.0002, "coef_distancia": 0.004, "presion_min_bar": 2 },
   "cultivos": [
-    { "nombre": "Tomate", "humedad_min": 35, "consumo_diario": 6 }
+    { "nombre": "Tomate", "humedad_min": 35, "consumo_diario_puntos": 6 }
   ],
   "parcelas": [
     { "id": "P1", "cultivo": "Tomate", "area_m2": 800,
@@ -290,13 +298,21 @@ Ejemplo ilustrativo (fragmento del archivo de finca; el formato completo se defi
 
 | Dato | Regla |
 |---|---|
-| Área, caudal, presión máxima y capacidad | Mayores que 0 |
-| Distancia, consumo y lluvia | 0 o más |
-| Humedades | Entre 0 y 100 |
+| Área, caudal, presión máxima, presión mínima y capacidad | Mayores que 0 |
+| Distancia, consumo, lluvia y coeficientes de pérdida | 0 o más |
+| Humedad inicial | Entre 0 y 100 |
+| Humedad mínima del cultivo | Mayor que 0 y hasta 100 |
 | Probabilidad de lluvia | Entre 0 y 1 |
 | Cultivo de cada parcela | Debe existir en el catálogo |
-| Identificador de parcela | Sin repetidos |
+| Identificador de parcela y nombre de cultivo | Sin repetidos |
+| Cultivos y parcelas | Al menos uno de cada uno |
+| Día y finca | `finca_id` coincide y hay humedad para exactamente las mismas parcelas |
+| Campos y claves | Sin faltantes, desconocidos ni repetidos |
+| Números | Finitos y escritos como números (no texto, `true` ni `NaN`) |
+| Archivo | Versión 1, en UTF-8 |
 | Pesos | No negativos y que sumen 1 |
+
+Una parcela que no alcanza la presión mínima ni regando sola a potencia máxima genera una **advertencia**, sin bloquear.
 
 **Responsabilidades:** `datos.py` lee, valida y guarda los JSON; `ui.py` muestra las tablas y usa esas mismas validaciones.
 

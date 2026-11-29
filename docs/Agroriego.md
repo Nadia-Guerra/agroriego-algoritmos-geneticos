@@ -116,7 +116,7 @@ Cada individuo del algoritmo genético representa un cronograma diario completo 
 > | Tamaño | 100 individuos | Equilibrio inicial entre variedad y tiempo |
 > | Selección | Torneo de 3 | Funciona directamente al minimizar |
 > | Cruce | Uniforme por bloques, probabilidad 0.9 | No separa el inicio y la duración de una parcela |
-> | Mutación | Probabilidad 1/18 por gen (18 genes) | Cambios pequeños que afinan el horario |
+> | Mutación | Probabilidad 1/(2N + 6) por gen, con N parcelas (1/18 en la finca de prueba) | Cambios pequeños que afinan el horario |
 > | Reemplazo | Generacional, con 2 élites | No se pierden las mejores soluciones |
 > | Parada | 200 generaciones, o 40 sin mejorar | Evita cálculos inútiles |
 >

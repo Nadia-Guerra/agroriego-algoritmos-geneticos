@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "id": "finca-prueba",
+  "nombre": "Finca de prueba (datos ficticios)",
+  "bomba": {
+    "presion_max_bar": 6.0,
+    "capacidad_lpm": 140
+  },
+  "red": {
+    "coef_flujo": 0.0002,
+    "coef_distancia": 0.004,
+    "presion_min_bar": 2.0
+  },
+  "cultivos": [
+    {
+      "nombre": "Tomate",
+      "humedad_min": 35,
+      "consumo_diario_puntos": 6
+    },
+    {
+      "nombre": "Maíz",
+      "humedad_min": 30,
+      "consumo_diario_puntos": 5
+    },
+    {
+      "nombre": "Chile",
+      "humedad_min": 40,
+      "consumo_diario_puntos": 5
+    }
+  ],
+  "parcelas": [
+    {
+      "id": "P1",
+      "cultivo": "Tomate",
+      "area_m2": 800,
+      "caudal_lpm": 50,
+      "distancia_m": 100
+    },
+    {
+      "id": "P2",
+      "cultivo": "Maíz",
+      "area_m2": 1000,
+      "caudal_lpm": 40,
+      "distancia_m": 500
+    },
+    {
+      "id": "P3",
+      "cultivo": "Chile",
+      "area_m2": 600,
+      "caudal_lpm": 30,
+      "distancia_m": 250
+    },
+    {
+      "id": "P4",
+      "cultivo": "Tomate",
+      "area_m2": 700,
+      "caudal_lpm": 40,
+      "distancia_m": 350
+    },
+    {
+      "id": "P5",
+      "cultivo": "Maíz",
+      "area_m2": 900,
+      "caudal_lpm": 45,
+      "distancia_m": 150
+    },
+    {
+      "id": "P6",
+      "cultivo": "Chile",
+      "area_m2": 500,
+      "caudal_lpm": 25,
+      "distancia_m": 450
+    }
+  ]
+}
