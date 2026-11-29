@@ -37,14 +37,14 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 2: Simulador y aptitud                  [EN CURSO] │
+ │ FASE 2: Simulador y aptitud                 [TERMINADA] │
  │ - Evaporación, presión, caudal real y estrés            │
  │ - Validación con los ejemplos del modelo                │
  └────────────────────────────┬────────────────────────────┘
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 3: Algoritmo genético                  [PENDIENTE] │
+ │ FASE 3: Algoritmo genético                   [EN CURSO] │
  │ - Operadores, élites y criterio de parada               │
  │ - Top 3 de cronogramas distintos                        │
  └────────────────────────────┬────────────────────────────┘
@@ -69,7 +69,7 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
 | 0. Cierre de diseño | Interfaz, versiones, entorno, formato de datos, pruebas y control de versiones | Sección 3 completa | Interfaz y versiones decididas, entorno instalado sin errores y sin dudas del modelo que bloqueen la programación |
 | 1. Datos | Formato JSON, carga, validación y guardado | `datos.py`, escenarios de prueba y `test_datos.py` | La finca de prueba carga correctamente y los datos inválidos se rechazan con mensajes claros |
 | 2. Simulador y aptitud | Funciones del modelo, validación del horario y aptitud | `simulador.py` y `test_simulador.py` | Pasan las pruebas (ejemplos, casos límite, contraste con bucles y sentido común), se evalúa cualquier horario válido y cada evaluación tarda menos de 2 ms en la finca de prueba |
-| 3. Algoritmo genético | _Por definir_ | _Por definir_ | _Por definir_ |
+| 3. Algoritmo genético | Operadores, élites, parada, historia y Top 3 | `genetico.py` y `test_genetico.py` | La misma semilla reproduce el resultado; todos los individuos respetan las restricciones duras; la mejor aptitud nunca empeora; el Top 3 no tiene clones; con 10 semillas todas superan a no regar; cada ejecución tarda menos de 60 segundos |
 | 4. Experimentos | _Por definir_ | _Por definir_ | _Por definir_ |
 | 5. Interfaz y reporte | _Por definir_ | _Por definir_ | _Por definir_ |
 
@@ -195,14 +195,14 @@ _Por definir._
 
 ### 4.5 Diversidad
 
-La salida presenta los 3 mejores individuos que no sean clones entre sí. La definición de clon está en la sección 7 de [Agroriego.md](Agroriego.md).
+La salida presenta hasta 3 individuos de la población final que no sean clones entre sí. La definición de clon está en la sección 7 de [Agroriego.md](Agroriego.md); para compararlos se ignoran el inicio de una parcela sin riego y la potencia de las franjas sin riego en ambos.
 
-Criterio de aprobación: _por definir_.
+Criterio de aprobación: el Top 3 no contiene clones. Si hay menos de tres distintos, se muestran los que haya.
 
 ### 4.6 Desempeño
 
 - Evaluación de un horario: menos de 2 ms en la finca de prueba. Medido el 29/11/2026 en el equipo de desarrollo: unos 0.7 ms.
-- Tiempo de una ejecución completa del algoritmo: _por definir_.
+- Ejecución completa del algoritmo: menos de 60 segundos en la finca de prueba. Medido el 29/11/2026: 11.8 a 19.0 segundos (promedio 16.8).
 
 ## 5. Plan de experimentos
 
@@ -219,6 +219,8 @@ Valores de partida, todavía sin probar:
 | Reemplazo | Generacional, con 2 élites |
 | Parada | 200 generaciones, o 40 sin mejorar |
 
+Detalles: un hijo por cada par de padres (si no hay cruce, copia del primero y puede mutar); mutación gaussiana con desviación de 60 min en el inicio (circular), 20 min en la duración y 0.1 en la potencia; mejora mínima de 0.000000001; las élites no se reevalúan. La función `optimizar` recibe la semilla y un aviso de progreso `al_avanzar`, que permite cancelar.
+
 ### 5.2 Experimentos acordados
 
 1. Repetir cada experimento con 10 semillas y reportar mejor, promedio y desviación.
@@ -231,7 +233,18 @@ _Por definir._
 
 ### 5.4 Resultados
 
-_Los experimentos finales están pendientes de ejecutar._
+_Los experimentos finales (comparaciones y variación de parámetros) están pendientes de ejecutar._
+
+**Verificación de la fase 3** (algoritmo definitivo, finca y día de prueba, semillas 0 a 9, pesos 0.6 / 0.2 / 0.2; medido el 29/11/2026):
+
+| Medida | Resultado |
+|---|---|
+| Aptitud: mejor / promedio / peor | 0.00978 / 0.01176 / 0.01554 |
+| Desviación entre semillas | 0.00196 |
+| No regar | 0.02708 (las 10 semillas lo superan) |
+| Estrés de la mejor solución | 0 a 0.0072 |
+| Minutos de válvula abierta | 536 a 768 |
+| Paradas por el máximo de generaciones | 5 de 10 |
 
 **Preliminar (prototipo desechable de la revisión de la fase 2, no el algoritmo final):** finca y día de prueba, 3 ejecuciones por configuración.
 
@@ -352,7 +365,8 @@ _Por definir._
 - La finca de prueba usa datos ficticios, no mediciones reales.
 - No se optimiza el consumo de energía de la bomba.
 - El resultado depende de los pesos: con poco peso al estrés, el sistema puede preferir no regar.
-- El algoritmo puede abrir las válvulas bastante más de lo necesario (en el prototipo, 510 a 715 minutos frente a unos 343 estimados).
+- El algoritmo abre las válvulas bastante más de lo necesario (536 a 768 minutos en 10 semillas, frente a unos 343 estimados).
+- Los resultados varían según la semilla, y 5 de 10 ejecuciones llegan al máximo de generaciones, así que podrían seguir mejorando.
 
 ### 8.2 Riesgos del proyecto
 

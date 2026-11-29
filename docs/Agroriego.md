@@ -380,6 +380,19 @@ Para garantizar consistencia durante la implementación del simulador y del algo
 > - **Capacidad excedida:** en la variabilidad entra la presión que da la fórmula; además, esos momentos cuentan como insuficientes.
 > - **Clones en el Top 3:** dos cronogramas son clones si en cada parcela los inicios difieren menos de 15 min (distancia circular) y las duraciones menos de 10 min, y en cada franja las potencias difieren menos de 0.05. Si una parcela no se riega en ninguno, se ignora su hora de inicio. Se recorren los individuos del mejor al peor y se toman los tres primeros que no sean clones entre sí.
 
+> **🆕 AÑADIDO (29/11/2026): Detalles del algoritmo genético y del Top 3**
+>
+> *Por qué se añadió:* faltaba definir algunos pasos para programarlo, y se detectó que dos cronogramas iguales en la práctica podían contarse como distintos.
+>
+> - Cada par de padres produce un hijo. Si no hay cruce (10%), el hijo copia al primer padre y puede mutar.
+> - Mejorar significa bajar la aptitud más de 0.000000001.
+> - Las élites no se vuelven a evaluar.
+> - La población inicial es la generación 0.
+> - La misma semilla, con los mismos datos y versiones de las librerías, da el mismo resultado.
+> - La búsqueda se puede cancelar y devuelve lo mejor de la población en ese momento.
+> - **Clones (precisa la regla de la sección 7):** además de ignorar el inicio de una parcela sin riego, se ignora la potencia de las franjas donde ninguno de los dos cronogramas riega, porque no cambia el resultado.
+> - **Top 3:** sale de la población final. Si hay menos de tres cronogramas que no sean clones, se muestran los que haya, sin inventar alternativas.
+
 ## 8. Clasificación de las restricciones 🆕
 
 > **🆕 AÑADIDO (29/11/2026): Sección nueva**
