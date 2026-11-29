@@ -145,6 +145,7 @@ agro-riego/
 ├── docs/
 │   ├── Agroriego.md
 │   ├── Agroriego.pdf
+│   ├── manual_de_uso.md
 │   └── Plan de Desarrollo y Métricas.md
 ├── main.py
 ├── requirements.txt
