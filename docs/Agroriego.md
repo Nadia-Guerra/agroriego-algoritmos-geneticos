@@ -331,6 +331,35 @@ Los pesos son configurables por escenario, manteniendo por defecto mayor priorid
 > - Los pesos no pueden ser negativos y deben sumar 1.
 > - El consumo de energía de la bomba **no** forma parte de la aptitud en la versión 1. Queda como mejora futura.
 
+> **🆕 AÑADIDO (29/11/2026): Nuevos pesos por defecto**
+>
+> *Por qué se añadió:* al revisar el modelo antes de programarlo, con los pesos originales no regar podía puntuar mejor que regar, aun habiendo cultivos bajo su mínimo. El estrés es un número pequeño y la evaporación tiene un costo casi fijo en cuanto se riega.
+>
+> `Aptitud = 0.6 × Estrés hídrico + 0.2 × Evaporación + 0.2 × Estabilidad`
+>
+> Sustituye a los pesos 0.4 / 0.3 / 0.3 de esta sección. Siguen siendo configurables y mantienen la prioridad en el cultivo. Donde la sección 7 menciona `0.4 × Estrés hídrico`, ahora es `0.6 × Estrés hídrico`.
+>
+> **Evidencia en la finca y el día de prueba** (menor es mejor):
+>
+> | Horario | Pesos 0.4 / 0.3 / 0.3 | Pesos 0.6 / 0.2 / 0.2 |
+> |---|---|---|
+> | No regar | 0.0181 | 0.0271 |
+> | Riego manual sin estrés | 0.0256 | 0.0171 |
+>
+> Con los pesos nuevos, un prototipo del algoritmo genético obtuvo entre 0.011 y 0.013 en 3 ejecuciones, con estrés casi nulo. Es evidencia preliminar: una sola finca ficticia y pocas ejecuciones.
+>
+> **Limitación que permanece:** el prototipo abrió las válvulas entre 510 y 715 minutos, cuando se estima que bastan unos 343, porque regar de más no se penaliza.
+
+> **🆕 AÑADIDO (29/11/2026): Reglas de programación del simulador**
+>
+> *Por qué se añadió:* para poder comprobar cada cálculo por separado y que datos inválidos no den resultados sin avisar.
+>
+> 1. Presión, caudal real, evaporación, humedad, estrés y estabilidad son funciones separadas; `evaluar` las une.
+> 2. Un horario que no respeta las restricciones duras se rechaza con un error.
+> 3. La capacidad de la bomba se compara con la misma tolerancia que los mínimos (0.000000001).
+> 4. Las métricas se calculan siempre; las curvas para graficar solo se devuelven si se piden.
+> 5. Hay una prueba de sentido común: en la finca de prueba, un riego manual sin estrés debe puntuar mejor que no regar.
+
 ## 7. Supuestos técnicos y manejo de casos límite
 
 Para garantizar consistencia durante la implementación del simulador y del algoritmo genético, quedan fijadas las siguientes reglas:

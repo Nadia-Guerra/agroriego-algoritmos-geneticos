@@ -30,14 +30,14 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 1: Datos                                [EN CURSO] │
+ │ FASE 1: Datos                               [TERMINADA] │
  │ - Parcelas, cultivos, bomba y clima                     │
  │ - Validación de las entradas                            │
  └────────────────────────────┬────────────────────────────┘
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 2: Simulador y aptitud                 [PENDIENTE] │
+ │ FASE 2: Simulador y aptitud                  [EN CURSO] │
  │ - Evaporación, presión, caudal real y estrés            │
  │ - Validación con los ejemplos del modelo                │
  └────────────────────────────┬────────────────────────────┘
@@ -68,7 +68,7 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
 |---|---|---|---|
 | 0. Cierre de diseño | Interfaz, versiones, entorno, formato de datos, pruebas y control de versiones | Sección 3 completa | Interfaz y versiones decididas, entorno instalado sin errores y sin dudas del modelo que bloqueen la programación |
 | 1. Datos | Formato JSON, carga, validación y guardado | `datos.py`, escenarios de prueba y `test_datos.py` | La finca de prueba carga correctamente y los datos inválidos se rechazan con mensajes claros |
-| 2. Simulador y aptitud | _Por definir_ | _Por definir_ | _Por definir_ |
+| 2. Simulador y aptitud | Funciones del modelo, validación del horario y aptitud | `simulador.py` y `test_simulador.py` | Pasan las pruebas (ejemplos, casos límite, contraste con bucles y sentido común), se evalúa cualquier horario válido y cada evaluación tarda menos de 2 ms en la finca de prueba |
 | 3. Algoritmo genético | _Por definir_ | _Por definir_ | _Por definir_ |
 | 4. Experimentos | _Por definir_ | _Por definir_ | _Por definir_ |
 | 5. Interfaz y reporte | _Por definir_ | _Por definir_ | _Por definir_ |
@@ -112,7 +112,7 @@ Arquitectura por capas simples, separadas por archivos dentro de `src/`:
 | Módulo | Responsabilidad |
 |---|---|
 | `datos.py` | Cargar, validar y guardar los JSON |
-| `simulador.py` | Presión, evaporación, humedad y aptitud |
+| `simulador.py` | Presión, caudal real, evaporación, humedad, estrés, estabilidad y aptitud, en funciones separadas unidas por `evaluar`; valida el horario y devuelve las curvas solo si se piden |
 | `genetico.py` | Operadores, generaciones y Top 3 |
 | `experimentos.py` | Semillas y comparaciones |
 | `ui.py` | Interfaz PySide6 y gráficas Matplotlib |
@@ -160,7 +160,9 @@ Ejemplos de [Agroriego.md](Agroriego.md) disponibles para validar:
 | Caudal real del maíz con 1.52 bar | 22.8 L/min |
 | Estrés promedio en las 5 horas del ejemplo | ≈ 0.026 |
 
-Tolerancia y criterio de aprobación: _por definir_.
+Tolerancia: diferencia máxima de 0.000000001 contra el valor exacto; los valores que el documento da redondeados deben coincidir al redondear igual. La misma tolerancia se usa al comparar con la humedad mínima, la presión mínima y la capacidad.
+
+Criterio de aprobación: pasan todos los ejemplos, los casos límite y el contraste con una versión sencilla con bucles escrita en las pruebas.
 
 ### 4.2 Validez de las soluciones
 
@@ -171,15 +173,21 @@ Restricciones duras del modelo:
 - Potencia entre 0.3 y 1.0.
 - Un riego por parcela al día y una sola bomba.
 
-Criterio de aprobación: _por definir_.
+`simulador.py` rechaza con `ErrorHorario` cualquier horario que no las cumpla.
+
+Criterio de aprobación de las soluciones del algoritmo: _por definir_.
 
 ### 4.3 Calidad de la solución
 
 Aptitud (se minimiza), con los pesos por defecto:
 
-`Aptitud = 0.4 × Estrés hídrico + 0.3 × Evaporación + 0.3 × Estabilidad`
+`Aptitud = 0.6 × Estrés hídrico + 0.2 × Evaporación + 0.2 × Estabilidad`
 
-Criterio de aprobación: _por definir_.
+Los pesos originales eran 0.4 / 0.3 / 0.3. Se cambiaron porque no regar podía puntuar mejor que regar; la evidencia está en la sección 6 de [Agroriego.md](Agroriego.md).
+
+**Sentido común (acordado):** en la finca de prueba, un riego manual sin estrés debe puntuar mejor que no regar.
+
+Criterio de aprobación del algoritmo: _por definir_.
 
 ### 4.4 Consistencia y convergencia
 
@@ -193,7 +201,8 @@ Criterio de aprobación: _por definir_.
 
 ### 4.6 Desempeño
 
-_Por definir._
+- Evaluación de un horario: menos de 2 ms en la finca de prueba. Medido el 29/11/2026 en el equipo de desarrollo: unos 0.7 ms.
+- Tiempo de una ejecución completa del algoritmo: _por definir_.
 
 ## 5. Plan de experimentos
 
@@ -222,7 +231,16 @@ _Por definir._
 
 ### 5.4 Resultados
 
-_Pendiente de ejecutar._
+_Los experimentos finales están pendientes de ejecutar._
+
+**Preliminar (prototipo desechable de la revisión de la fase 2, no el algoritmo final):** finca y día de prueba, 3 ejecuciones por configuración.
+
+| Configuración | No regar | Prototipo del algoritmo |
+|---|---|---|
+| Pesos 0.4 / 0.3 / 0.3 | 0.0181 | 0.0176 a 0.0192 (2 de 3 peores que no regar) |
+| Pesos 0.6 / 0.2 / 0.2 | 0.0271 | 0.011 a 0.013 |
+| Pesos 0.8 / 0.1 / 0.1 | 0.0361 | 0.005 a 0.007 |
+| Pesos 0.4 / 0.3 / 0.3, humedad inicial 8 puntos menor | 0.0989 | 0.040 a 0.047 |
 
 ## 6. Matriz de casos de prueba
 
@@ -311,7 +329,7 @@ Fragmento del archivo de finca:
 | Textos | No vacíos y sin espacios al inicio ni al final |
 | Números | Finitos y escritos como números (no texto, `true` ni `NaN`) |
 | Archivo | Versión 1, en UTF-8 |
-| Pesos | No negativos y que sumen 1 |
+| Pesos | No negativos y que sumen 1 (por defecto 0.6 / 0.2 / 0.2) |
 
 Generan una **advertencia**, sin bloquear: una parcela que no alcanza la presión mínima ni regando sola a potencia máxima, y una cuyo caudal supera la capacidad de la bomba.
 
@@ -333,6 +351,8 @@ _Por definir._
 - La reducción del caudal por presión baja es una aproximación.
 - La finca de prueba usa datos ficticios, no mediciones reales.
 - No se optimiza el consumo de energía de la bomba.
+- El resultado depende de los pesos: con poco peso al estrés, el sistema puede preferir no regar.
+- El algoritmo puede abrir las válvulas bastante más de lo necesario (en el prototipo, 510 a 715 minutos frente a unos 343 estimados).
 
 ### 8.2 Riesgos del proyecto
 
