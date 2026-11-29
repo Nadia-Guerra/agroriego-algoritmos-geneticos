@@ -34,7 +34,7 @@ AgroRiego utiliza algoritmos genéticos para planificar a qué hora exacta abrir
 >
 > - Implementación en **Python**, con **interfaz gráfica**.
 > - El algoritmo genético se programa **a mano con NumPy**, para poder explicar cada operador y controlar los genes mixtos y el horario circular.
-> - **Pendiente de decidir:** la librería de la interfaz gráfica (Tkinter, PySide6 o Streamlit).
+> - Interfaz gráfica: **PySide6** (aplicación de escritorio), con gráficas en **Matplotlib**.
 
 ## 3. Variables de decisión (cromosoma)
 

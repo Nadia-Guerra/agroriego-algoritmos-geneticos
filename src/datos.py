@@ -7,7 +7,10 @@ funciones, así que las reglas viven en un solo lugar.
 
 import json
 import math
+import os
+import tempfile
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 VERSION = 1
 HORAS = 24
@@ -119,6 +122,9 @@ def _texto(objeto, campo, donde, errores):
     valor = objeto[campo]
     if not isinstance(valor, str) or not valor.strip():
         errores.append(f"{donde}.{campo}: debe ser un texto no vacío")
+        return None
+    if valor != valor.strip():  # "P1" y "P1 " parecerían iguales
+        errores.append(f"{donde}.{campo}: no debe tener espacios al inicio ni al final")
         return None
     return valor
 
@@ -276,6 +282,8 @@ def _leer_json(ruta):
         with open(ruta, encoding="utf-8-sig") as archivo:
             return json.load(archivo, object_pairs_hook=_sin_claves_repetidas,
                              parse_constant=_rechazar_constante)
+    except ErrorDatos:
+        raise  # ya trae su mensaje (también es un ValueError)
     except OSError as error:
         raise ErrorDatos([f"No se pudo leer '{ruta}': {error.strerror}"]) from error
     except UnicodeDecodeError as error:
@@ -283,12 +291,27 @@ def _leer_json(ruta):
     except json.JSONDecodeError as error:
         mensaje = f"'{ruta}' no es un JSON válido (línea {error.lineno}): {error.msg}"
         raise ErrorDatos([mensaje]) from error
+    except (ValueError, RecursionError) as error:
+        mensaje = f"'{ruta}' tiene números o niveles de anidamiento demasiado grandes"
+        raise ErrorDatos([mensaje]) from error
 
 
 def _escribir_json(ruta, datos):
-    with open(ruta, "w", encoding="utf-8", newline="\n") as archivo:
-        json.dump(datos, archivo, ensure_ascii=False, indent=2, allow_nan=False)
-        archivo.write("\n")
+    """Escribe en un archivo temporal y reemplaza: el original nunca queda a medias."""
+    ruta = Path(ruta)
+    temporal = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", delete=False,
+                                         dir=ruta.parent, suffix=".tmp") as archivo:
+            temporal = Path(archivo.name)
+            json.dump(datos, archivo, ensure_ascii=False, indent=2, allow_nan=False)
+            archivo.write("\n")
+        os.replace(temporal, ruta)
+    except OSError as error:
+        raise ErrorDatos([f"No se pudo guardar '{ruta}': {error.strerror}"]) from error
+    finally:
+        if temporal is not None:
+            temporal.unlink(missing_ok=True)  # tras reemplazar ya no existe
 
 
 def cargar_finca(ruta):

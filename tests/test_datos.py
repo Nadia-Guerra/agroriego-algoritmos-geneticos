@@ -140,3 +140,39 @@ def test_advertencia_por_presion():
     d = leer(RUTA_FINCA)
     d["parcelas"][0]["distancia_m"] = 2000
     assert any(a.startswith("P1") for a in datos.advertencias(datos.finca_desde_dict(d)))
+
+
+@pytest.mark.parametrize("seccion, campo", [("parcelas", "id"), ("cultivos", "nombre")])
+def test_rechaza_espacios_sobrantes(seccion, campo):
+    d = leer(RUTA_FINCA)
+    d[seccion][0][campo] += " "
+    with pytest.raises(datos.ErrorDatos, match="espacios"):
+        datos.finca_desde_dict(d)
+
+
+@pytest.mark.parametrize("contenido", ['{"x": ' + "9" * 5000 + "}", "[" * 100_000],
+                         ids=["numero_enorme", "anidamiento_enorme"])
+def test_json_desmesurado(tmp_path, contenido):
+    ruta = tmp_path / "enorme.json"
+    ruta.write_text(contenido, encoding="utf-8")
+    with pytest.raises(datos.ErrorDatos):
+        datos.cargar_finca(ruta)
+
+
+def test_guardar_en_ruta_invalida(tmp_path, finca):
+    with pytest.raises(datos.ErrorDatos, match="No se pudo guardar"):
+        datos.guardar_finca(finca, tmp_path / "no_existe" / "finca.json")
+
+
+def test_guardado_interrumpido_conserva_el_original(tmp_path, finca, monkeypatch):
+    ruta = tmp_path / "finca.json"
+    ruta.write_text("original", encoding="utf-8")
+
+    def fallar(*args, **kwargs):
+        raise OSError(28, "No queda espacio")
+
+    monkeypatch.setattr(datos.json, "dump", fallar)
+    with pytest.raises(datos.ErrorDatos, match="No se pudo guardar"):
+        datos.guardar_finca(finca, ruta)
+    assert ruta.read_text(encoding="utf-8") == "original"
+    assert list(tmp_path.iterdir()) == [ruta]  # sin temporales sobrantes

@@ -111,7 +111,7 @@ Arquitectura por capas simples, separadas por archivos dentro de `src/`:
 
 | Módulo | Responsabilidad |
 |---|---|
-| `datos.py` | Cargar y validar los JSON |
+| `datos.py` | Cargar, validar y guardar los JSON |
 | `simulador.py` | Presión, evaporación, humedad y aptitud |
 | `genetico.py` | Operadores, generaciones y Top 3 |
 | `experimentos.py` | Semillas y comparaciones |
@@ -308,11 +308,12 @@ Fragmento del archivo de finca:
 | Cultivos y parcelas | Al menos uno de cada uno |
 | Día y finca | `finca_id` coincide y hay humedad para exactamente las mismas parcelas |
 | Campos y claves | Sin faltantes, desconocidos ni repetidos |
+| Textos | No vacíos y sin espacios al inicio ni al final |
 | Números | Finitos y escritos como números (no texto, `true` ni `NaN`) |
 | Archivo | Versión 1, en UTF-8 |
 | Pesos | No negativos y que sumen 1 |
 
-Una parcela que no alcanza la presión mínima ni regando sola a potencia máxima genera una **advertencia**, sin bloquear.
+Generan una **advertencia**, sin bloquear: una parcela que no alcanza la presión mínima ni regando sola a potencia máxima, y una cuyo caudal supera la capacidad de la bomba.
 
 **Responsabilidades:** `datos.py` lee, valida y guarda los JSON; `ui.py` muestra las tablas y usa esas mismas validaciones.
 
