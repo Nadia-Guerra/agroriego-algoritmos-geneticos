@@ -15,9 +15,54 @@
 - Horizonte circular de 24 horas.
 - El consumo de energía de la bomba no forma parte de la aptitud.
 
-El modelo, las fórmulas y las restricciones están en [Agroriego.md](../Agroriego.md).
+El modelo, las fórmulas y las restricciones están en [Agroriego.md](Agroriego.md).
 
 ## 2. Flujo de implementación (fases)
+
+Estado de cada fase: **[EN CURSO]** o **[PENDIENTE]**.
+
+```
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 0: Cierre de diseño                     [EN CURSO] │
+ │ - Elegir tecnologías y arquitectura                     │
+ │ - Preparar el entorno y el control de versiones         │
+ └────────────────────────────┬────────────────────────────┘
+                              │
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 1: Datos                               [PENDIENTE] │
+ │ - Parcelas, cultivos, bomba y clima                     │
+ │ - Validación de las entradas                            │
+ └────────────────────────────┬────────────────────────────┘
+                              │
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 2: Simulador y aptitud                 [PENDIENTE] │
+ │ - Evaporación, presión, caudal real y estrés            │
+ │ - Validación con los ejemplos del modelo                │
+ └────────────────────────────┬────────────────────────────┘
+                              │
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 3: Algoritmo genético                  [PENDIENTE] │
+ │ - Operadores, élites y criterio de parada               │
+ │ - Top 3 de cronogramas distintos                        │
+ └────────────────────────────┬────────────────────────────┘
+                              │
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 4: Experimentos                        [PENDIENTE] │
+ │ - Repeticiones con semillas y comparaciones             │
+ │ - Ajuste de parámetros                                  │
+ └────────────────────────────┬────────────────────────────┘
+                              │
+                              ▼
+ ┌─────────────────────────────────────────────────────────┐
+ │ FASE 5: Interfaz y reporte                  [PENDIENTE] │
+ │ - Entradas, línea de tiempo, evolución y tablas         │
+ │ - Reporte de resultados                                 │
+ └─────────────────────────────────────────────────────────┘
+```
 
 | Fase | Contenido | Entregable | Criterio de terminado |
 |---|---|---|---|
@@ -36,12 +81,12 @@ El modelo, las fórmulas y las restricciones están en [Agroriego.md](../Agrorie
 - Algoritmo genético: programado a mano con NumPy.
 - Interfaz gráfica: PySide6 (aplicación de escritorio).
 - Cálculo numérico: NumPy.
-- Gráficas: Plotly. Pendiente de comprobar su integración con PySide6, que requiere el componente web de Qt (Qt WebEngine).
+- Gráficas: Matplotlib, integrado en las ventanas de PySide6.
 - Datos de entrada: archivos JSON para la finca y el clima.
 - Pruebas: pytest, empezando por los ejemplos del modelo.
 - Entorno: entorno virtual y `requirements.txt`.
 - Control de versiones: Git, con repositorio en <https://github.com/Nadia-Guerra/agroriego-algoritmos-geneticos>.
-- Versión de Python: _por confirmar_. En el equipo de desarrollo se detectó Python 3.14; falta comprobar que todas las librerías funcionen con él.
+- Versión de Python: 3.14.4. Versiones fijadas en `requirements.txt`: NumPy 2.5.5, PySide6 6.12.0, Matplotlib 3.11.2 y pytest 9.2.0. Instalación e importación comprobadas en Windows.
 
 **Decisiones del modelo confirmadas al cerrar el diseño:**
 
@@ -49,19 +94,61 @@ El modelo, las fórmulas y las restricciones están en [Agroriego.md](../Agrorie
 - El caudal real incluye el factor de capacidad de la bomba.
 - Si hay válvulas abiertas y no se entrega ningún litro, la evaporación vale 1.
 
-### 3.2 Módulos
+### 3.2 Arquitectura y módulos
 
-_Por definir._
+Arquitectura por capas simples, separadas por archivos dentro de `src/`:
+
+```
+ ui.py  /  experimentos.py
+           │
+           ▼
+ genetico.py  →  simulador.py
+
+ datos.py: entrega la finca y el clima ya validados
+```
+
+**Regla principal:** `simulador.py` y `genetico.py` no saben nada de la interfaz.
+
+| Módulo | Responsabilidad |
+|---|---|
+| `datos.py` | Cargar y validar los JSON |
+| `simulador.py` | Presión, evaporación, humedad y aptitud |
+| `genetico.py` | Operadores, generaciones y Top 3 |
+| `experimentos.py` | Semillas y comparaciones |
+| `ui.py` | Interfaz PySide6 y gráficas Matplotlib |
+
+Un archivo se divide solo cuando cueste leerlo (por ejemplo, separar `graficas.py` de `ui.py`).
 
 ### 3.3 Estructura de carpetas
 
-_Por definir._
+```
+agro-riego/
+├── src/
+│   ├── __init__.py
+│   ├── datos.py
+│   ├── simulador.py
+│   ├── genetico.py
+│   ├── experimentos.py
+│   └── ui.py
+├── escenarios/           # finca y clima en JSON
+├── tests/
+│   ├── test_simulador.py
+│   └── test_genetico.py
+├── docs/
+│   ├── Agroriego.md
+│   ├── Agroriego.pdf
+│   └── Plan de Desarrollo y Métricas.md
+├── main.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+```
 
 ## 4. Métricas y criterios de aprobación
 
 ### 4.1 Corrección del modelo
 
-Ejemplos de [Agroriego.md](../Agroriego.md) disponibles para validar:
+Ejemplos de [Agroriego.md](Agroriego.md) disponibles para validar:
 
 | Cálculo | Valor esperado |
 |---|---|
@@ -98,7 +185,7 @@ _Por definir._
 
 ### 4.5 Diversidad
 
-La salida presenta los 3 mejores individuos que no sean clones entre sí. La definición de clon está en la sección 7 de [Agroriego.md](../Agroriego.md).
+La salida presenta los 3 mejores individuos que no sean clones entre sí. La definición de clon está en la sección 7 de [Agroriego.md](Agroriego.md).
 
 Criterio de aprobación: _por definir_.
 
@@ -145,7 +232,7 @@ _Pendiente de ejecutar._
 | 4. Cuello de presión | _Por definir_ | _Por definir_ |
 | 5. Sin necesidad de riego | _Por definir_ | _Por definir_ |
 
-Los datos de la finca de prueba están en la sección 4 de [Agroriego.md](../Agroriego.md).
+Los datos de la finca de prueba están en la sección 4 de [Agroriego.md](Agroriego.md).
 
 ## 7. Salida esperada e interfaz
 
@@ -157,7 +244,65 @@ Los datos de la finca de prueba están en la sección 4 de [Agroriego.md](../Agr
 
 ### 7.2 Entradas desde la interfaz
 
-_Por definir._
+**Decisión:** los datos se guardan en archivos JSON y la interfaz permite cargarlos, editarlos y guardarlos.
+
+**Flujo de uso:**
+
+1. La aplicación abre con la finca de prueba.
+2. El usuario la usa así o abre otro archivo.
+3. Revisa y cambia valores en tablas.
+4. La aplicación valida los datos y señala los errores.
+5. El usuario pulsa **Optimizar** y ve los resultados.
+6. Si quiere conservar los cambios, pulsa **Guardar**.
+
+**Archivos** (en `escenarios/`):
+
+| Archivo | Contiene | Cuánto cambia |
+|---|---|---|
+| Finca | Bomba, red, cultivos y parcelas | Rara vez |
+| Día | Humedad inicial y clima por hora | Cada día |
+
+Ejemplo ilustrativo (fragmento del archivo de finca; el formato completo se define en la fase 1):
+
+```json
+{
+  "bomba": { "presion_max_bar": 6, "capacidad_lpm": 140 },
+  "cultivos": [
+    { "nombre": "Tomate", "humedad_min": 35, "consumo_diario": 6 }
+  ],
+  "parcelas": [
+    { "id": "P1", "cultivo": "Tomate", "area_m2": 800,
+      "caudal_lpm": 50, "distancia_m": 100 }
+  ]
+}
+```
+
+**Pestañas:**
+
+| Pestaña | Contenido |
+|---|---|
+| Finca | Campos de bomba y red; tablas de cultivos y parcelas, con agregar y quitar |
+| Día | Humedad de cada parcela y tabla de 24 horas con temperatura, probabilidad y cantidad de lluvia |
+| Optimización | Pesos, semilla, botón Optimizar y barra de progreso |
+| Resultados | Top 3, línea de tiempo y evolución de la aptitud |
+
+**Validaciones** (si alguna falla, se indica qué corregir y no se optimiza):
+
+| Dato | Regla |
+|---|---|
+| Área, caudal, presión máxima y capacidad | Mayores que 0 |
+| Distancia, consumo y lluvia | 0 o más |
+| Humedades | Entre 0 y 100 |
+| Probabilidad de lluvia | Entre 0 y 1 |
+| Cultivo de cada parcela | Debe existir en el catálogo |
+| Identificador de parcela | Sin repetidos |
+| Pesos | No negativos y que sumen 1 |
+
+**Responsabilidades:** `datos.py` lee, valida y guarda los JSON; `ui.py` muestra las tablas y usa esas mismas validaciones.
+
+**Fuera de la primera versión:** base de datos, importación de Excel, pronóstico automático de internet y sensores conectados.
+
+**Parámetros del algoritmo:** fijos en la pantalla normal. Una sección avanzada para mostrarlos está _por definir_.
 
 ### 7.3 Pantallas y diseño
 
