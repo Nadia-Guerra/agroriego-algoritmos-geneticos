@@ -393,6 +393,16 @@ Para garantizar consistencia durante la implementación del simulador y del algo
 > - **Clones (precisa la regla de la sección 7):** además de ignorar el inicio de una parcela sin riego, se ignora la potencia de las franjas donde ninguno de los dos cronogramas riega, porque no cambia el resultado.
 > - **Top 3:** sale de la población final. Si hay menos de tres cronogramas que no sean clones, se muestran los que haya, sin inventar alternativas.
 
+> **🆕 AÑADIDO (29/11/2026): Configuración del algoritmo adoptada y varias ejecuciones**
+>
+> *Por qué se añadió:* en los experimentos, la configuración combinada mejoró la aptitud cerca de 10% en el día normal y 8% en el día seco; y repetir la búsqueda reduce el efecto de una mala semilla.
+>
+> - Sustituye a la configuración anterior: población **200**, máximo **100** generaciones y mutación **2/(2N + 6)** por gen (1/9 en la finca de prueba). El resto no cambia.
+> - Opcionalmente se hacen 5 ejecuciones con semillas consecutivas. Se conserva la mejor y el Top 3 se forma entre las poblaciones finales de todas, sin clones.
+> - La tabla del Top 3 muestra además los litros de cada opción. Es informativo: el agua usada no forma parte de la aptitud.
+>
+> **Limitación:** el modelo no penaliza el agua aplicada de más. El sistema reduce las pérdidas por evaporación y reparte el riego para evitar estrés, pero no minimiza el volumen de agua.
+
 ## 8. Clasificación de las restricciones 🆕
 
 > **🆕 AÑADIDO (29/11/2026): Sección nueva**

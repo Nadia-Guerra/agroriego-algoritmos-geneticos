@@ -4,7 +4,7 @@ Un individuo son 2N + 6 genes: N inicios y N duraciones (minutos enteros) y
 6 potencias, una por franja. La aptitud la calcula ``simulador`` (menor es mejor).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -21,12 +21,12 @@ CLON_POTENCIA = 0.05
 
 @dataclass(frozen=True)
 class Config:
-    poblacion: int = 100
+    poblacion: int = 200
     torneo: int = 3
     prob_cruce: float = 0.9
-    prob_mutacion: float | None = None  # None: 1 / (2N + 6)
+    prob_mutacion: float | None = None  # None: 2 / (2N + 6)
     elites: int = 2
-    max_generaciones: int = 200
+    max_generaciones: int = 100
     paciencia: int = 40  # generaciones sin mejorar antes de parar
     sigma_inicio: float = 60.0
     sigma_duracion: float = 20.0
@@ -104,7 +104,7 @@ def mutar(individuo, config, rng):
     n = len(individuo.inicios)
     prob = config.prob_mutacion
     if prob is None:
-        prob = 1 / (2 * n + N_FRANJAS)
+        prob = min(1.0, 2 / (2 * n + N_FRANJAS))
 
     inicios = individuo.inicios + np.where(
         rng.random(n) < prob, np.rint(rng.normal(0, config.sigma_inicio, n)), 0).astype(int)
@@ -204,3 +204,31 @@ def optimizar(finca, dia, config=Config(), pesos=sim.PESOS_POR_DEFECTO,
     return ResultadoGenetico(
         mejores_distintos(poblacion), tuple(historial_mejor), tuple(historial_promedio),
         generacion, evaluaciones, semilla, motivo)
+
+
+def optimizar_varias(finca, dia, config=Config(), pesos=sim.PESOS_POR_DEFECTO,
+                     semilla=0, ejecuciones=1, al_avanzar=None):
+    """Repite la búsqueda con semillas consecutivas.
+
+    Devuelve la ejecución con la mejor solución (de ella son la historia y la
+    semilla), con un Top 3 formado entre las poblaciones finales de todas.
+    ``al_avanzar(ejecucion, generacion, mejor, promedio)``; ``False`` cancela.
+    """
+    if ejecuciones < 1:
+        raise ValueError("Se necesita al menos una ejecución")
+    corridas = []
+    for i in range(ejecuciones):
+        aviso = None
+        if al_avanzar is not None:
+            def aviso(generacion, mejor, promedio, i=i):
+                return al_avanzar(i, generacion, mejor, promedio)
+        corridas.append(optimizar(finca, dia, config, pesos, semilla + i, aviso))
+        if corridas[-1].motivo == "cancelado":
+            break
+    ganadora = min(corridas, key=lambda r: r.top[0].aptitud)
+    return replace(
+        ganadora,
+        top=mejores_distintos([s for r in corridas for s in r.top]),
+        evaluaciones=sum(r.evaluaciones for r in corridas),
+        motivo="cancelado" if corridas[-1].motivo == "cancelado" else ganadora.motivo,
+    )

@@ -27,7 +27,9 @@ SALIDA = RAIZ / "resultados"
 SEMILLAS_AJUSTE = range(10)
 SEMILLAS_CONFIRMACION = range(100, 120)  # nuevas: no se usaron para elegir
 
-BASE = gen.Config()
+# Configuración de partida con la que se hicieron los experimentos (finca de 6 parcelas).
+# La actual por defecto de ``genetico.Config`` es la variación "combinada".
+BASE = gen.Config(poblacion=100, max_generaciones=200, prob_mutacion=1 / 18)
 VARIACIONES = {
     "base": BASE,
     "poblacion_50": replace(BASE, poblacion=50),

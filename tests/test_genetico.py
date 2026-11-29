@@ -165,9 +165,33 @@ def test_finca_con_otra_cantidad_de_parcelas(finca, dia):
 
 
 @pytest.mark.parametrize("cambios", [
-    {"poblacion": 1}, {"elites": 100}, {"torneo": 0}, {"paciencia": 0},
+    {"poblacion": 1}, {"elites": 200}, {"torneo": 0}, {"paciencia": 0},
     {"prob_cruce": 1.5}, {"prob_mutacion": -0.1}, {"sigma_inicio": -1},
 ])
 def test_configuracion_invalida(cambios):
     with pytest.raises(ValueError):
         gen.Config(**cambios)
+
+
+def test_configuracion_por_defecto_es_la_combinada():
+    from src import experimentos
+    c, e = gen.Config(), experimentos.VARIACIONES["combinada"]
+    assert (c.poblacion, c.max_generaciones) == (e.poblacion, e.max_generaciones)
+    assert e.prob_mutacion == pytest.approx(2 / 18)
+
+
+def test_varias_ejecuciones(finca, dia):
+    sola = [gen.optimizar(finca, dia, CORTA, semilla=s) for s in (3, 4, 5)]
+    r = gen.optimizar_varias(finca, dia, CORTA, semilla=3, ejecuciones=3)
+    assert r.top[0].aptitud == min(c.top[0].aptitud for c in sola)
+    assert r.historial_mejor[-1] == r.top[0].aptitud
+    assert r.evaluaciones == sum(c.evaluaciones for c in sola)
+    for i, a in enumerate(r.top):
+        for b in r.top[i + 1:]:
+            assert not gen.son_clones(a.individuo, b.individuo)
+
+
+def test_cancelar_varias_ejecuciones(finca, dia):
+    r = gen.optimizar_varias(finca, dia, CORTA, ejecuciones=3,
+                             al_avanzar=lambda e, g, m, p: not (e == 1 and g == 2))
+    assert r.motivo == "cancelado" and r.top

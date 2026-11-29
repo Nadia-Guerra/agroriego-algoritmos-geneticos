@@ -51,14 +51,14 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 4: Experimentos                         [EN CURSO] │
+ │ FASE 4: Experimentos                        [TERMINADA] │
  │ - Repeticiones con semillas y comparaciones             │
  │ - Ajuste de parámetros                                  │
  └────────────────────────────┬────────────────────────────┘
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 5: Interfaz y reporte                  [PENDIENTE] │
+ │ FASE 5: Interfaz y reporte                   [EN CURSO] │
  │ - Entradas, línea de tiempo, evolución y tablas         │
  │ - Reporte de resultados                                 │
  └─────────────────────────────────────────────────────────┘
@@ -70,8 +70,8 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
 | 1. Datos | Formato JSON, carga, validación y guardado | `datos.py`, escenarios de prueba y `test_datos.py` | La finca de prueba carga correctamente y los datos inválidos se rechazan con mensajes claros |
 | 2. Simulador y aptitud | Funciones del modelo, validación del horario y aptitud | `simulador.py` y `test_simulador.py` | Pasan las pruebas (ejemplos, casos límite, contraste con bucles y sentido común), se evalúa cualquier horario válido y cada evaluación tarda menos de 2 ms en la finca de prueba |
 | 3. Algoritmo genético | Operadores, élites, parada, historia y Top 3 | `genetico.py` y `test_genetico.py` | La misma semilla reproduce el resultado; todos los individuos respetan las restricciones duras; la mejor aptitud nunca empeora; el Top 3 no tiene clones; con 10 semillas todas superan a no regar; cada ejecución tarda menos de 60 segundos |
-| 4. Experimentos | _Por definir_ | _Por definir_ | _Por definir_ |
-| 5. Interfaz y reporte | _Por definir_ | _Por definir_ | _Por definir_ |
+| 4. Experimentos | Variaciones, confirmación con semillas nuevas y comparaciones | `experimentos.py` y CSV en `resultados/` | Resultados documentados y configuración elegida |
+| 5. Interfaz y reporte | Pestañas, gráficas, optimización en segundo plano, exportación y reporte | `ui.py`, `graficas.py`, `main.py`, `test_ui.py` y reporte | Interfaz: se puede demostrar sin tocar el código. Reporte: _por definir_ |
 
 ## 3. Arquitectura
 
@@ -115,9 +115,10 @@ Arquitectura por capas simples, separadas por archivos dentro de `src/`:
 | `simulador.py` | Presión, caudal real, evaporación, humedad, estrés, estabilidad y aptitud, en funciones separadas unidas por `evaluar`; valida el horario y devuelve las curvas solo si se piden |
 | `genetico.py` | Operadores, generaciones y Top 3 |
 | `experimentos.py` | Semillas y comparaciones |
-| `ui.py` | Interfaz PySide6 y gráficas Matplotlib |
+| `ui.py` | Interfaz PySide6; ejecuta el algoritmo en un hilo aparte |
+| `graficas.py` | Línea de tiempo y evolución de la aptitud (Matplotlib) |
 
-Un archivo se divide solo cuando cueste leerlo (por ejemplo, separar `graficas.py` de `ui.py`).
+Un archivo se divide solo cuando cueste leerlo; por eso `graficas.py` está separado de `ui.py`.
 
 ### 3.3 Estructura de carpetas
 
@@ -129,14 +130,16 @@ agro-riego/
 │   ├── simulador.py
 │   ├── genetico.py
 │   ├── experimentos.py
-│   └── ui.py
+│   ├── ui.py
+│   └── graficas.py
 ├── escenarios/           # finca y clima en JSON
 ├── resultados/           # CSV de los experimentos
 ├── tests/
 │   ├── test_datos.py
 │   ├── test_simulador.py
 │   ├── test_genetico.py
-│   └── test_experimentos.py
+│   ├── test_experimentos.py
+│   └── test_ui.py
 ├── docs/
 │   ├── Agroriego.md
 │   ├── Agroriego.pdf
@@ -210,16 +213,18 @@ Criterio de aprobación: el Top 3 no contiene clones. Si hay menos de tres disti
 
 ### 5.1 Configuración base del algoritmo
 
-Valores de partida, todavía sin probar:
+Valores por defecto:
 
 | Elemento | Valor |
 |---|---|
-| Población | 100 individuos, inicial aleatoria |
+| Población | 200 individuos, inicial aleatoria |
 | Selección | Torneo de 3 |
 | Cruce | Uniforme por bloques, probabilidad 0.9 |
-| Mutación | Probabilidad 1/(2N + 6) por gen, con N parcelas (1/18 en la finca de prueba) |
+| Mutación | Probabilidad 2/(2N + 6) por gen, con N parcelas (1/9 en la finca de prueba) |
 | Reemplazo | Generacional, con 2 élites |
-| Parada | 200 generaciones, o 40 sin mejorar |
+| Parada | 100 generaciones, o 40 sin mejorar |
+
+Esta es la configuración **combinada**, adoptada tras los experimentos (sección 5.4). La inicial era población 100, mutación 1/(2N + 6) y 200 generaciones.
 
 Detalles: un hijo por cada par de padres (si no hay cruce, copia del primero y puede mutar); mutación gaussiana con desviación de 60 min en el inicio (circular), 20 min en la duración y 0.1 en la potencia; mejora mínima de 0.000000001; las élites no se reevalúan. La función `optimizar` recibe la semilla y un aviso de progreso `al_avanzar`, que permite cancelar.
 
@@ -278,7 +283,11 @@ La parada más larga casi duplica las evaluaciones y mejora menos de 1%.
 - El algoritmo genético supera a la búsqueda aleatoria en todas las semillas de ambos días.
 - La configuración combinada es la única candidata que mejora a la base en los dos días (cerca de 10% en el normal y 8% en el seco), con un presupuesto similar de evaluaciones. Es una mejora modesta, medida en una sola finca ficticia.
 - El algoritmo sigue abriendo las válvulas mucho más que el horario manual (unos 630 a 645 minutos frente a 343 en el día normal).
-- **Pendiente de decidir:** si la configuración combinada pasa a ser la configuración por defecto.
+- **Decidido:** la configuración combinada es la configuración por defecto.
+
+**Trabajo futuro: penalizar el agua en exceso** (prototipo, no incorporado al modelo)
+
+Se probó añadir una métrica con peso 0.10: el agua de riego que deja una parcela, al final del día, más de 2 puntos sobre su mínimo, dividida entre el agua máxima posible. Con 10 semillas, el agua media bajó de 21 212 a 14 964 L en el día normal y de 38 644 a 32 762 L en el seco; el estrés medio pasó de 0.0014 a 0.0008 y de 0.049 a 0.051. El margen de 2 puntos no se comparó con otros valores.
 
 **Verificación de la fase 3** (algoritmo definitivo, finca y día de prueba, semillas 0 a 9, pesos 0.6 / 0.2 / 0.2; medido el 29/11/2026):
 
@@ -361,6 +370,8 @@ Fragmento del archivo de finca:
 }
 ```
 
+**Implementado (29/11/2026):** además de lo siguiente, la pestaña Optimización permite elegir 1 o 5 ejecuciones (con semillas consecutivas; se conserva la mejor y el Top 3 se forma con las poblaciones finales de todas), la tabla del Top 3 muestra los litros de cada opción y los resultados se exportan a JSON junto con la finca, el día, los pesos, la semilla y la configuración. Si se abre otra finca, la humedad se borra para no reutilizar la de la anterior.
+
 **Pestañas:**
 
 | Pestaña | Contenido |
@@ -399,7 +410,7 @@ Generan una **advertencia**, sin bloquear: una parcela que no alcanza la presió
 
 ### 7.3 Pantallas y diseño
 
-_Por definir._
+Una ventana con cuatro pestañas: Finca, Día, Optimización y Resultados. Resultados tiene la tabla del Top 3 y, para la opción elegida, tres vistas: cronograma con potencias, línea de tiempo y evolución de la aptitud (promedio y mejor individuo). Se usan los controles estándar de PySide6 y sigue el tema claro u oscuro del sistema.
 
 ## 8. Riesgos y limitaciones
 
