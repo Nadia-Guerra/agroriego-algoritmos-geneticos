@@ -44,14 +44,14 @@ Estado de cada fase: **[TERMINADA]**, **[EN CURSO]** o **[PENDIENTE]**.
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 3: Algoritmo genético                   [EN CURSO] │
+ │ FASE 3: Algoritmo genético                  [TERMINADA] │
  │ - Operadores, élites y criterio de parada               │
  │ - Top 3 de cronogramas distintos                        │
  └────────────────────────────┬────────────────────────────┘
                               │
                               ▼
  ┌─────────────────────────────────────────────────────────┐
- │ FASE 4: Experimentos                        [PENDIENTE] │
+ │ FASE 4: Experimentos                         [EN CURSO] │
  │ - Repeticiones con semillas y comparaciones             │
  │ - Ajuste de parámetros                                  │
  └────────────────────────────┬────────────────────────────┘
@@ -131,10 +131,12 @@ agro-riego/
 │   ├── experimentos.py
 │   └── ui.py
 ├── escenarios/           # finca y clima en JSON
+├── resultados/           # CSV de los experimentos
 ├── tests/
 │   ├── test_datos.py
 │   ├── test_simulador.py
-│   └── test_genetico.py
+│   ├── test_genetico.py
+│   └── test_experimentos.py
 ├── docs/
 │   ├── Agroriego.md
 │   ├── Agroriego.pdf
@@ -229,11 +231,54 @@ Detalles: un hijo por cada par de padres (si no hay cruce, copia del primero y p
 
 ### 5.3 Horario manual de referencia
 
-_Por definir._
+Para la finca de prueba: riego de madrugada, una parcela tras otra desde las 00:00 en el orden P4, P6, P3, P1, P2, con potencia máxima y las duraciones estimadas para no quedar bajo el mínimo en el día normal (51, 53, 63, 92, 0 y 84 minutos para P1 a P6; 343 en total). Es una referencia bien informada para el día normal; no se ajustó para el día seco.
 
 ### 5.4 Resultados
 
-_Los experimentos finales (comparaciones y variación de parámetros) están pendientes de ejecutar._
+**Cómo reproducirlos:** `python -m src.experimentos variaciones` y `python -m src.experimentos confirmacion --candidatos poblacion_200_100_gen mutacion_1_9 combinada`. Los datos quedan en [variaciones.csv](../resultados/variaciones.csv) y [confirmacion.csv](../resultados/confirmacion.csv).
+
+La aptitud es mejor cuanto menor. "Gana" cuenta las semillas en que supera a la configuración base. "p" es una prueba de permutación pareada contra la base; no está corregida por hacer varias comparaciones.
+
+**Etapa 1: variaciones** (día normal, semillas 0 a 9)
+
+| Configuración | Aptitud media | Desviación | Gana | p |
+|---|---|---|---|---|
+| Base | 0.01176 | 0.00196 | | |
+| Población 50 | 0.01518 | 0.00220 | 2/10 | 0.029 |
+| Población 200 | 0.01154 | 0.00134 | 5/10 | 0.81 |
+| Población 50, 400 generaciones | 0.01464 | 0.00219 | 2/10 | 0.046 |
+| Población 200, 100 generaciones | 0.01169 | 0.00127 | 5/10 | 0.95 |
+| Mutación 1/36 | 0.01312 | 0.00170 | 2/10 | 0.034 |
+| Mutación 1/9 | 0.01198 | 0.00131 | 4/10 | 0.77 |
+| Mutación 1/6 | 0.01213 | 0.00126 | 4/10 | 0.57 |
+| Torneo 2 | 0.01205 | 0.00202 | 6/10 | 0.82 |
+| Torneo 5 | 0.01261 | 0.00133 | 3/10 | 0.27 |
+| Cruce 0.7 | 0.01249 | 0.00125 | 4/10 | 0.34 |
+| 5 élites | 0.01313 | 0.00169 | 2/10 | 0.15 |
+| Cambios de mutación a la mitad | 0.01311 | 0.00169 | 4/10 | 0.08 |
+| Cambios de mutación al doble | 0.01237 | 0.00126 | 4/10 | 0.32 |
+| Parada 500 generaciones, paciencia 80 | 0.01169 | 0.00201 | 8/10 | 0.007 |
+
+La parada más larga casi duplica las evaluaciones y mejora menos de 1%.
+
+**Etapa 2: confirmación** (20 semillas nuevas, 100 a 119; día seco = 8 puntos menos de humedad inicial)
+
+| Método | Normal: aptitud (estrés) | Gana / p | Seco: aptitud (estrés) | Gana / p |
+|---|---|---|---|---|
+| Base | 0.01239 (0.0020) | | 0.04839 (0.0570) | |
+| Población 200, 100 generaciones | 0.01106 (0.0003) | 16/20, 0.003 | 0.04737 (0.0573) | 12/20, 0.49 |
+| Mutación 1/9 | 0.01164 (0.0008) | 14/20, 0.075 | 0.04436 (0.0518) | 15/20, 0.009 |
+| **Combinada** (población 200, 100 generaciones, mutación 1/9) | 0.01117 (0.0005) | 14/20, 0.032 | 0.04443 (0.0516) | 14/20, 0.008 |
+| Búsqueda aleatoria | 0.02284 (0.0062) | 0/20 | 0.10442 (0.1236) | 0/20 |
+| Horario manual | 0.01708 (0) | | 0.11700 (0.1665) | |
+| No regar | 0.02708 (0.0451) | | 0.14829 (0.2472) | |
+
+**Conclusiones**
+
+- El algoritmo genético supera a la búsqueda aleatoria en todas las semillas de ambos días.
+- La configuración combinada es la única candidata que mejora a la base en los dos días (cerca de 10% en el normal y 8% en el seco), con un presupuesto similar de evaluaciones. Es una mejora modesta, medida en una sola finca ficticia.
+- El algoritmo sigue abriendo las válvulas mucho más que el horario manual (unos 630 a 645 minutos frente a 343 en el día normal).
+- **Pendiente de decidir:** si la configuración combinada pasa a ser la configuración por defecto.
 
 **Verificación de la fase 3** (algoritmo definitivo, finca y día de prueba, semillas 0 a 9, pesos 0.6 / 0.2 / 0.2; medido el 29/11/2026):
 
